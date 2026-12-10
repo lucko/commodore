@@ -1,12 +1,12 @@
 # commodore  [![Javadocs](https://javadoc.io/badge/me.lucko/commodore.svg)](https://javadoc.io/doc/me.lucko/commodore) [![Maven Central](https://img.shields.io/maven-metadata/v/https/repo1.maven.org/maven2/me/lucko/commodore/maven-metadata.xml.svg?label=maven%20central&colorB=brightgreen)](https://search.maven.org/artifact/me.lucko/commodore)
 
-commodore is a utility for using Minecraft's 1.13 [brigadier](https://github.com/Mojang/brigadier) library in Bukkit plugins. It allows you to easily register command completion data for your plugin's commands.
+commodore is a small library that allows you to register "[brigadier]([brigadier](https://github.com/Mojang/brigadier))" command completion data for Bukkit plugin commands, **without migrating to brigadier's command API**. It is compatible with all Bukkit versions from 1.13 and above.
 
 If you have questions, feel free to ask in [Discord](https://discord.gg/AEqagwA).
 
 #### Example
-![](https://i.imgur.com/4VElTNG.png)
-![](https://i.imgur.com/o3AcyVY.png)
+![](./.github/img/example1.png)
+![](./.github/img/example2.png)
 
 ___
 
@@ -66,12 +66,12 @@ commodore.register(bukkitCommand, timeCommand);
 
 Using the `.commodore` file format is recommended. In my opinion it is much easier to read/understand/update than the Node Builder API provided by brigadier.
 
-Another example of a `.commodore` file can be found [here](https://github.com/lucko/LuckPerms/blob/master/bukkit/src/main/resources/luckperms.commodore), for the [LuckPerms](https://luckperms.net/) plugin commands. The corresponding code used to register the completions is [here](https://github.com/lucko/LuckPerms/blob/master/bukkit/src/main/java/me/lucko/luckperms/bukkit/brigadier/LuckPermsBrigadier.java).
+Another example of a `.commodore` file can be found [here](https://github.com/LuckPerms/LuckPerms/blob/master/bukkit/src/main/resources/luckperms.commodore), for the [LuckPerms](https://luckperms.net/) plugin commands. The corresponding code used to register the completions is [here](https://github.com/LuckPerms/LuckPerms/blob/master/bukkit/src/main/java/me/lucko/luckperms/bukkit/brigadier/LuckPermsBrigadier.java).
 
 
 ## Usage
 
-This guide assumes your plugin is built using Maven or Gradle though.
+This guide assumes your plugin is built using Maven or Gradle.
 
 #### 1) Configure your build script to shade commodore into your plugin jar
 
@@ -85,7 +85,6 @@ You need to add (or merge) the following sections into your `pom.xml` file.
         <plugin>
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-shade-plugin</artifactId>
-            <version>3.2.1</version>
             <executions>
                 <execution>
                     <phase>package</phase>
@@ -137,7 +136,7 @@ You need to add (or merge) the following sections into your `pom.xml` file.
 You need to add (or merge) the following sections into your `build.gradle` file.
 ```gradle
 plugins {
-  id 'com.github.johnrengelman.shadow' version '6.1.0'
+  id 'com.gradleup.shadow'
 }
 
 repositories {

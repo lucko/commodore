@@ -1,0 +1,76 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'net.kyori.indra.publishing.sonatype' version '4.1.0'
+    id 'net.kyori.indra.publishing' version '4.1.0'
+    id 'io.papermc.paperweight.userdev' version '2.0.0-beta.24'
+}
+
+group = 'me.lucko'
+version = '2.3-SNAPSHOT'
+description = 'Utility for using Minecraft\'s brigadier library in Bukkit plugins.'
+
+java {
+    disableAutoTargetJvm()
+    withSourcesJar()
+    withJavadocJar()
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 8
+}
+
+paperweight {
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://libraries.minecraft.net/' }
+}
+
+dependencies {
+    api('com.mojang:brigadier:1.3.11') {
+        exclude group: 'com.google.guava', module: 'guava'
+    }
+    api('me.lucko:commodore-file:1.1') {
+        exclude group: 'com.mojang', module: 'brigadier'
+    }
+    paperweight.paperDevBundle("26.4.build.+")
+
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.mockito:mockito-junit-jupiter:5.14.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+}
+
+indra {
+    github("lucko", "commodore") {
+        ci(true)
+    }
+    mitLicense()
+    configurePublications {
+        from components.java
+        pom {
+            developers {
+                developer {
+                    id = 'Luck'
+                    url = 'https://lucko.me'
+                }
+            }
+        }
+    }
+    signWithKeyFromProperties("signingKey", "signingPassword")
+}

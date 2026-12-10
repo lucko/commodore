@@ -27,10 +27,10 @@ package me.lucko.commodore;
 
 import com.destroystokyo.paper.event.brigadier.AsyncPlayerSendCommandsEvent;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.mojang.brigadier.tree.RootCommandNode;
-
 import org.bukkit.command.Command;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -39,11 +39,16 @@ import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
 
 final class PaperCommodore extends AbstractCommodore implements Commodore, Listener {
+
+    private static final SuggestionProvider<?> DUMMY_SUGGESTION_PROVIDER = (context, builder) -> {
+        throw new UnsupportedOperationException();
+    };
 
     static {
         try {
@@ -53,7 +58,7 @@ final class PaperCommodore extends AbstractCommodore implements Commodore, Liste
         }
     }
 
-    private final List<CommodoreCommand> commands = new ArrayList<>();
+    private final List<CommandRegistration> commands = new ArrayList<>();
 
     PaperCommodore(Plugin plugin) {
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
@@ -62,54 +67,57 @@ final class PaperCommodore extends AbstractCommodore implements Commodore, Liste
     @Override
     public void register(LiteralCommandNode<?> node) {
         Objects.requireNonNull(node, "node");
-        this.commands.add(new CommodoreCommand(node, null));
+        this.commands.add(new CommandRegistration(Collections.singletonList(node), null));
     }
 
+    @SuppressWarnings("unchecked")
     @Override
     public void register(Command command, LiteralCommandNode<?> node, Predicate<? super Player> permissionTest) {
         Objects.requireNonNull(command, "command");
         Objects.requireNonNull(node, "node");
         Objects.requireNonNull(permissionTest, "permissionTest");
 
-        try {
-            setRequiredHackyFieldsRecursively(node, DUMMY_SUGGESTION_PROVIDER);
-        } catch (Throwable e) {
-            e.printStackTrace();
-        }
+        setRequiredHackyFieldsRecursively(node, DUMMY_SUGGESTION_PROVIDER);
 
         Collection<String> aliases = getAliases(command);
         if (!aliases.contains(node.getLiteral())) {
             node = renameLiteralNode(node, command.getName());
         }
 
+        List<LiteralCommandNode<?>> nodes = new ArrayList<>(aliases.size());
+
         for (String alias : aliases) {
             if (node.getLiteral().equals(alias)) {
-                this.commands.add(new CommodoreCommand(node, permissionTest));
+                nodes.add(node);
             } else {
-                LiteralCommandNode<Object> redirectNode = LiteralArgumentBuilder.literal(alias)
+                nodes.add(LiteralArgumentBuilder.literal(alias)
                         .redirect((LiteralCommandNode<Object>) node)
-                        .build();
-                this.commands.add(new CommodoreCommand(redirectNode, permissionTest));
+                        .build()
+                );
             }
+        }
+
+        if (!nodes.isEmpty()) {
+            this.commands.add(new CommandRegistration(nodes, permissionTest));
         }
     }
 
     @EventHandler
-    @SuppressWarnings("deprecation") // draft API, ok...
+    @SuppressWarnings("UnstableApiUsage")
     public void onPlayerSendCommandsEvent(AsyncPlayerSendCommandsEvent<?> event) {
         if (event.isAsynchronous() || !event.hasFiredAsync()) {
-            for (CommodoreCommand command : this.commands) {
+            for (CommandRegistration command : this.commands) {
                 command.apply(event.getPlayer(), event.getCommandNode());
             }
         }
     }
 
-    private static final class CommodoreCommand {
-        private final LiteralCommandNode<?> node;
+    private static final class CommandRegistration {
+        private final List<LiteralCommandNode<?>> nodes;
         private final Predicate<? super Player> permissionTest;
 
-        private CommodoreCommand(LiteralCommandNode<?> node, Predicate<? super Player> permissionTest) {
-            this.node = node;
+        private CommandRegistration(List<LiteralCommandNode<?>> nodes, Predicate<? super Player> permissionTest) {
+            this.nodes = nodes;
             this.permissionTest = permissionTest;
         }
 
@@ -118,8 +126,10 @@ final class PaperCommodore extends AbstractCommodore implements Commodore, Liste
             if (this.permissionTest != null && !this.permissionTest.test(player)) {
                 return;
             }
-            removeChild(root, this.node.getName());
-            root.addChild((CommandNode) this.node);
+            for (LiteralCommandNode<?> node : this.nodes) {
+                BrigadierReflection.removeChild(root, node.getName());
+                root.addChild((CommandNode) node);
+            }
         }
     }
 

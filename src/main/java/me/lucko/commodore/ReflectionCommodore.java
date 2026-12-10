@@ -30,7 +30,6 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.mojang.brigadier.tree.RootCommandNode;
-
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.entity.Player;
@@ -69,22 +68,22 @@ final class ReflectionCommodore extends AbstractCommodore implements Commodore {
 
     static {
         try {
-            if (ReflectionUtil.minecraftVersion() >= 19) {
+            if (BukkitReflection.minecraftVersion() >= 19) {
                 throw new UnsupportedOperationException("ReflectionCommodore is not supported on MC 1.19 or above. Switch to Paper :)");
             }
 
             final Class<?> minecraftServer;
             final Class<?> commandDispatcher;
 
-            if (ReflectionUtil.minecraftVersion() > 16) {
-                minecraftServer = ReflectionUtil.mcClass("server.MinecraftServer");
-                commandDispatcher = ReflectionUtil.mcClass("commands.CommandDispatcher");
+            if (BukkitReflection.minecraftVersion() > 16) {
+                minecraftServer = BukkitReflection.mcClass("server.MinecraftServer");
+                commandDispatcher = BukkitReflection.mcClass("commands.CommandDispatcher");
             } else {
-                minecraftServer = ReflectionUtil.nmsClass("MinecraftServer");
-                commandDispatcher = ReflectionUtil.nmsClass("CommandDispatcher");
+                minecraftServer = BukkitReflection.nmsClass("MinecraftServer");
+                commandDispatcher = BukkitReflection.nmsClass("CommandDispatcher");
             }
 
-            Class<?> craftServer = ReflectionUtil.obcClass("CraftServer");
+            Class<?> craftServer = BukkitReflection.obcClass("CraftServer");
             CONSOLE_FIELD = craftServer.getDeclaredField("console");
             CONSOLE_FIELD.setAccessible(true);
 
@@ -100,7 +99,7 @@ final class ReflectionCommodore extends AbstractCommodore implements Commodore {
                     .findFirst().orElseThrow(NoSuchMethodException::new);
             GET_BRIGADIER_DISPATCHER_METHOD.setAccessible(true);
 
-            Class<?> commandWrapperClass = ReflectionUtil.obcClass("command.BukkitCommandWrapper");
+            Class<?> commandWrapperClass = BukkitReflection.obcClass("command.BukkitCommandWrapper");
             COMMAND_WRAPPER_CONSTRUCTOR = commandWrapperClass.getConstructor(craftServer, Command.class);
 
         } catch (ReflectiveOperationException e) {
@@ -134,7 +133,7 @@ final class ReflectionCommodore extends AbstractCommodore implements Commodore {
         CommandDispatcher dispatcher = getDispatcher();
         RootCommandNode root = dispatcher.getRoot();
 
-        removeChild(root, node.getName());
+        BrigadierReflection.removeChild(root, node.getName());
         root.addChild(node);
         this.registeredNodes.add(node);
     }
@@ -186,7 +185,7 @@ final class ReflectionCommodore extends AbstractCommodore implements Commodore {
             RootCommandNode root = dispatcher.getRoot();
 
             for (LiteralCommandNode<?> node : this.commodore.registeredNodes) {
-                removeChild(root, node.getName());
+                BrigadierReflection.removeChild(root, node.getName());
                 root.addChild(node);
             }
         }

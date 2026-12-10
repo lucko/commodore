@@ -25,11 +25,12 @@
 
 package me.lucko.commodore;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.bukkit.Bukkit;
 
-final class ReflectionUtil {
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+final class BukkitReflection {
     private static final String SERVER_VERSION = getServerVersion();
 
     private static String getServerVersion() {
@@ -83,6 +84,6 @@ final class ReflectionUtil {
         }
     }
 
-    private ReflectionUtil() {}
+    private BukkitReflection() {}
 
 }
