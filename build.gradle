@@ -7,7 +7,7 @@ plugins {
 }
 
 group = 'me.lucko'
-version = '2.3-SNAPSHOT'
+version = '2.3'
 description = 'Utility for using Minecraft\'s brigadier library in Bukkit plugins.'
 
 java {
