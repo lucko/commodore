@@ -26,11 +26,17 @@
 package me.lucko.commodore;
 
 import com.destroystokyo.paper.event.brigadier.AsyncPlayerSendCommandsEvent;
+import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.mojang.brigadier.tree.RootCommandNode;
+import io.papermc.paper.command.brigadier.argument.SerializableArgumentMapper;
+import net.minecraft.commands.arguments.SerializableArgument;
+import net.minecraft.commands.suggestions.AskServer;
+import net.minecraft.commands.suggestions.CustomSuggestion;
 import org.bukkit.command.Command;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -46,10 +52,6 @@ import java.util.function.Predicate;
 
 final class PaperCommodore extends AbstractCommodore implements Commodore, Listener {
 
-    private static final SuggestionProvider<?> DUMMY_SUGGESTION_PROVIDER = (context, builder) -> {
-        throw new UnsupportedOperationException();
-    };
-
     static {
         try {
             Class.forName("com.destroystokyo.paper.event.brigadier.AsyncPlayerSendCommandsEvent");
@@ -59,6 +61,7 @@ final class PaperCommodore extends AbstractCommodore implements Commodore, Liste
     }
 
     private final List<CommandRegistration> commands = new ArrayList<>();
+    private final CompatibilityMapper compatibilityMapper = CompatibilityMapper.create();
 
     PaperCommodore(Plugin plugin) {
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
@@ -77,7 +80,9 @@ final class PaperCommodore extends AbstractCommodore implements Commodore, Liste
         Objects.requireNonNull(node, "node");
         Objects.requireNonNull(permissionTest, "permissionTest");
 
-        setRequiredHackyFieldsRecursively(node, DUMMY_SUGGESTION_PROVIDER);
+        setRequiredHackyFieldsRecursively(node, this.compatibilityMapper.suggestionProvider());
+
+        this.compatibilityMapper.replaceArgumentTypes(node);
 
         Collection<String> aliases = getAliases(command);
         if (!aliases.contains(node.getLiteral())) {
@@ -130,6 +135,77 @@ final class PaperCommodore extends AbstractCommodore implements Commodore, Liste
                 BrigadierReflection.removeChild(root, node.getName());
                 root.addChild((CommandNode) node);
             }
+        }
+    }
+
+    /**
+     * Starting in Minecraft 26.4, the game is more fussy about:
+     * - the types of argument nodes used in the command tree - must be a {@link SerializableArgument}
+     * - the suggestion providers used in the command tree - must be a {@link CustomSuggestion}
+     *
+     * This interface is used to make these overrides for command nodes submitted to the API transparently.
+     */
+    interface CompatibilityMapper {
+        static CompatibilityMapper create() {
+            try {
+                return new CompatibilityMapperImpl();
+            } catch (Throwable e) {
+                if (System.getProperty("commodore.debug") != null) {
+                    System.err.println("Exception while initialising Paper compatibility mapper:");
+                    e.printStackTrace(System.err);
+                }
+                return new CompatibilityMapperFallback();
+            }
+        }
+
+        SuggestionProvider<?> suggestionProvider();
+        void replaceArgumentTypes(CommandNode<?> node);
+    }
+
+    static final class CompatibilityMapperImpl implements CompatibilityMapper {
+        private final SuggestionProvider<?> askServerSuggestionProvider = AskServer.INSTANCE.toBrigadier();
+
+        @SuppressWarnings("RedundantThrows")
+        CompatibilityMapperImpl() throws ClassNotFoundException {
+            // AskServer is not present before MC 26.4
+        }
+
+        @Override
+        public SuggestionProvider<?> suggestionProvider() {
+            return this.askServerSuggestionProvider;
+        }
+
+        @Override
+        public void replaceArgumentTypes(CommandNode<?> node) {
+            if (node instanceof ArgumentCommandNode) {
+                ArgumentCommandNode<?, ?> argumentNode = (ArgumentCommandNode<?, ?>) node;
+                ArgumentType<?> argumentType = argumentNode.getType();
+
+                if (SerializableArgumentMapper.canMapToSerializable(argumentType)) {
+                    ArgumentType<?> replacementArgumentType = SerializableArgumentMapper.serializableOrThrow(argumentType);
+                    BrigadierReflection.setArgumentType(argumentNode, replacementArgumentType);
+                }
+            }
+
+            for (CommandNode<?> child : node.getChildren()) {
+                replaceArgumentTypes(child);
+            }
+        }
+    }
+
+    static final class CompatibilityMapperFallback implements CompatibilityMapper {
+        private static final SuggestionProvider<?> DUMMY_SUGGESTION_PROVIDER = (context, builder) -> {
+            throw new UnsupportedOperationException();
+        };
+
+        @Override
+        public SuggestionProvider<?> suggestionProvider() {
+            return DUMMY_SUGGESTION_PROVIDER;
+        }
+
+        @Override
+        public void replaceArgumentTypes(CommandNode<?> node) {
+            // no-op
         }
     }
 
